@@ -22,7 +22,7 @@ module.exports=async function handler(req,res){
   const boundary=calendar.periodDays(period);
   if(!boundary)return res.status(400).json({ok:false,error:'Unknown matchup period'});
   const {start,end,startDate,endDate}=boundary;
-  const weeklyCap=period===1?23:27;
+  const weeklyCap=calendar.weeklyGameCap(period);
   // A day is not finalized until 3 AM Los Angeles time (6 AM Eastern).
   const todayPeriod=scoringPeriodForDate(scoringDate());
   const through=endOverride??Math.min(end,todayPeriod-1);
