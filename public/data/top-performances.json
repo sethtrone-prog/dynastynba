@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-05T23:59:51.483316+00:00",
-  "checkedThrough": "2026-12-05",
+  "updatedAt": "2026-12-06T21:20:09.085459+00:00",
+  "checkedThrough": "2026-12-06",
   "updateFrequency": "daily",
-  "playerBoxScoresReviewed": 253370,
+  "playerBoxScoresReviewed": 253419,
   "formula": "PTS + 0.75 × (REB + AST) + STL + BLK − TO − 0.5 × ((FGA − FGM) + (FTA − FTM))",
   "games": [
     {
@@ -321,25 +321,25 @@
       "rank": 14
     },
     {
-      "points": 50,
-      "rebounds_total": 18,
       "assists": 1,
-      "steals": 4,
       "blocks": 5,
-      "turnovers": 3,
-      "field_goals_made": 20,
+      "fantasy": 65.25,
       "field_goals_attempted": 29,
-      "free_throws_made": 5,
+      "field_goals_made": 20,
       "free_throws_attempted": 6,
+      "free_throws_made": 5,
+      "game_date": "2026-11-21",
+      "game_id": "ESPN:401910027",
+      "matchup": "SA vs. NO",
       "name": "Victor Wembanyama",
       "person_id": "ESPN:5104157",
-      "game_id": "ESPN:401910027",
-      "game_date": "2026-11-21",
-      "matchup": "SA vs. NO",
+      "points": 50,
+      "rank": 16,
+      "rebounds_total": 18,
       "season": 2027,
       "sourceUrl": "https://www.espn.com/nba/boxscore/_/gameId/401910027",
-      "fantasy": 65.25,
-      "rank": 16
+      "steals": 4,
+      "turnovers": 3
     },
     {
       "points": 55,
