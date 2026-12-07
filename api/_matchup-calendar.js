@@ -7,5 +7,5 @@ function easternDate(date=new Date()){return new Intl.DateTimeFormat('en-CA',{ti
 function rolloverDate(now=new Date()){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).formatToParts(now);const hour=Number(parts.find(p=>p.type==='hour')?.value);return easternDate(hour<4?new Date(now.getTime()-24*60*60*1000):now)}
 function currentMatchup(date=rolloverDate()){const i=ranges.findIndex(([start,end])=>date>=start&&date<=end);if(i>=0)return i+1;if(date<ranges[0][0])return 1;return ranges.length}
 function periodDays(period){const range=ranges[period-1];if(!range)return null;const origin=Date.parse(ranges[0][0]+'T00:00:00Z');return {start:Math.round((Date.parse(range[0]+'T00:00:00Z')-origin)/86400000)+1,end:Math.round((Date.parse(range[1]+'T00:00:00Z')-origin)/86400000)+1,startDate:range[0],endDate:range[1]}}
-function weeklyGameCap(period){return [1,7].includes(Number(period))?23:27}
+function weeklyGameCap(period){return Number(period)===8?18:[1,7].includes(Number(period))?23:27}
 module.exports={weeklyGameCap,ranges,easternDate,rolloverDate,currentMatchup,periodDays};
