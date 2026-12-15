@@ -2,7 +2,7 @@
 (function(){
   const ENDPOINT='/api/wins-pool-live';
   const REFRESH_MS=10*60*1000;
-  const FID_OWNER={F01:'Andrew',F02:'Brandon',F03:'Jake',F04:'Jordan',F05:'Derek',F06:'J&J',F07:'Diaz',F08:'Tom',F09:'Nate',F10:'Seth'};
+  const FID_OWNER={F01:'Andrew',F02:'Brandon',F03:'Jake',F04:'Jordan',F05:'Justin',F06:'J&J',F07:'Diaz',F08:'Tom',F09:'Nate',F10:'Seth'};
   let live=null;
 
   const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -79,7 +79,7 @@
     let rows=parseHistoryTable();
     if(!rows.length)return;
     rows=rows.filter(x=>x.year!==live.historyYear);
-    rows.push({year:live.historyYear,owner,wins:current.total,rankNum:rank.rankNum,rank:rank.rank});
+    rows.push({year:live.historyYear,owner:p[1]==='F05'&&Number(live.historyYear)<=2026?'Derek':owner,wins:current.total,rankNum:rank.rankNum,rank:rank.rank});
     drawTeam(holder,rows);
   }
 
