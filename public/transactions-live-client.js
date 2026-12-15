@@ -5,7 +5,7 @@
   document.head.appendChild(newsStyle);
   const ENDPOINT='/api/transactions-live';
   const REFRESH_MS=10*60*1000;
-  const FID_OWNER={F01:'Andrew',F02:'Brandon',F03:'Jake',F04:'Jordan',F05:'Derek',F06:'J&J',F07:'Diaz',F08:'Tom',F09:'Nate',F10:'Seth'};
+  const FID_OWNER={F01:'Andrew',F02:'Brandon',F03:'Jake',F04:'Jordan',F05:'Justin',F06:'J&J',F07:'Diaz',F08:'Tom',F09:'Nate',F10:'Seth'};
   let live=null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const routeParts=()=>window.DynastyLocation.hash.replace(/^#/,'').split('/');
@@ -49,7 +49,7 @@
     const feed=document.querySelector('#app .transaction-feed.compact');
     if(!feed)return;
     const owner=FID_OWNER[p[1]];
-    const rows=(live.transactions||[]).filter(x=>String(x.team).trim().toLowerCase()===owner.toLowerCase()).slice(0,8);
+    const rows=(live.transactions||[]).filter(x=>(p[1]==='F05'?/^(derek(?: regar)?|justin(?: f| friedman)?)$/i.test(String(x.team).trim()):String(x.team).trim().toLowerCase()===owner.toLowerCase())).slice(0,8);
     feed.innerHTML=rows.map(x=>`<div class="transaction-row"><time>${esc(x.date||'—')}</time><span class="move-badge">${esc(x.type)}</span><div><b>${typeof playerLink==='function'?playerLink(x.asset,'transaction-player-link'):esc(x.asset)}</b><p>${esc(x.details||'')}</p></div></div>`).join('')||`<div class="empty">No ${esc(live.displaySeason)} transactions are currently listed for this team in the Google Sheet.</div>`;
   }
   const originalTeamPage=window.teamPage;
@@ -60,7 +60,7 @@
     if(p[0]!=='team'||p[2]!=='transactions'||!FID_OWNER[p[1]])return;
     const tabs=document.querySelector('#app .team-tabs'); if(!tabs)return;
     const owner=FID_OWNER[p[1]];
-    const rows=(live.transactions||[]).filter(x=>String(x.team).trim().toLowerCase()===owner.toLowerCase());
+    const rows=(live.transactions||[]).filter(x=>(p[1]==='F05'?/^(derek(?: regar)?|justin(?: f| friedman)?)$/i.test(String(x.team).trim()):String(x.team).trim().toLowerCase()===owner.toLowerCase()));
     let holder=document.querySelector('#app .transactions-live-team');
     if(!holder){
       holder=document.createElement('div'); holder.className='transactions-live-team';
@@ -89,7 +89,7 @@
       const text=trailNorm(value),full=trailNorm(p.Player_Name);
       return !!full&&(` ${text} `.includes(` ${full} `)||(unique&&name&&` ${text} `.includes(` ${name} `)));
     };
-    const fidFor=team=>Object.keys(FID_OWNER).find(fid=>trailNorm(team)===trailNorm(FID_OWNER[fid])||trailNorm(team)===trailNorm(franchise(fid).Current_Owner)||trailNorm(team)===trailNorm(ownerForSeason(fid,feed?.displaySeason)))||'';
+    const fidFor=team=>/^(derek(?: regar)?|justin(?: f| friedman)?)$/i.test(String(team).trim())?'F05':Object.keys(FID_OWNER).find(fid=>trailNorm(team)===trailNorm(FID_OWNER[fid])||trailNorm(team)===trailNorm(franchise(fid).Current_Owner)||trailNorm(team)===trailNorm(ownerForSeason(fid,feed?.displaySeason)))||'';
     const old=archive.map((x,i)=>({date:trailDate(txDate(x),yearOf(x)),season:yearOf(x),team:x.Team_Raw||x.Team||ownerName(x.Owner_ID),fid:x.Franchise_ID||'',type:txMove(x),asset:txAsset(x),details:x.Details||'',index:i}));
     const fresh=feed?.ok?(feed.transactions||[]).map((x,i)=>({...x,date:trailDate(x.date,feed.displaySeason),season:Number(feed.displaySeason),fid:fidFor(x.team),index:i})):[];
     const key=x=>JSON.stringify([x.season,x.date,x.fid||trailNorm(x.team),trailNorm(x.type),trailNorm(x.asset)]);
