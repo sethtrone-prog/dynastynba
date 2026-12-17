@@ -12,14 +12,14 @@ jobs:
     steps:
       - run: |
           python - <<'PY'
-          import json, urllib.request, concurrent.futures, csv, os
+          import json, urllib.request, concurrent.futures, csv, os, datetime
           base='https://site.api.espn.com/apis/site/v2/sports/basketball/'
           def get(url):
               with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0','Accept':'application/json'}),timeout=20) as r:
                   return json.load(r)
           teams=[]
           errors=[]
-          for league in ['nba','nba-development','nba-g-league']:
+          for league in ['nba']:
               try:
                   d=get(base+league+'/teams?limit=100')
                   ts=[x['team'] for s in d['sports'] for l in s['leagues'] for x in l['teams']]
@@ -60,10 +60,54 @@ jobs:
           with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
               enriched=list(pool.map(enrich,ids))
           drafts={}
-          for year in [2025,2026]:
+          for year in range(2023,datetime.date.today().year+1):
               try: drafts[str(year)]=get(base+'nba/draft?year='+str(year))
               except Exception as e: errors.append(['draft '+str(year),str(e)])
+          assert len(teams)==30 and len(coverage)==30 and all(not x['error'] and x['count']>0 for x in coverage), 'Incomplete NBA roster coverage'
           dynasty=get('https://www.dynastynba.com/data/site-data.json')
+          season=max(int(x['season']['year']) for x in coverage)
+          profiles={x['espn_id']:x for x in enriched}
+          players={str(x.get('ESPN_Player_ID')):x for x in dynasty['Players'] if x.get('ESPN_Player_ID')}
+          owners={x['Franchise_ID']:x.get('Current_Owner') for x in dynasty['Franchises']}
+          roster_map={}
+          for x in dynasty['Rosters']:
+              if x.get('Season_ID')=='S'+str(season):
+                  roster_map.setdefault(x['Player_ID'],[]).append(x)
+          def picks(node):
+              if isinstance(node,dict):
+                  if 'athlete' in node and isinstance(node['athlete'],dict):
+                      yield node
+                  for v in node.values(): yield from picks(v)
+              elif isinstance(node,list):
+                  for v in node: yield from picks(v)
+          draft_map={}
+          for y,d in drafts.items():
+              for p in picks(d.get('picks',[])):
+                  a=p['athlete']
+                  if a.get('id'): draft_map[str(a['id'])]=int(y)
+          result=[]
+          for r in rows:
+              i=str(r['espn_id'])
+              e=profiles.get(i,{})
+              p=e.get('profile') or {}
+              gp=None
+              for cat in e.get('career',{}).get('categories',[]):
+                  if cat.get('name')=='averages' and 'gamesPlayed' in cat.get('names',[]):
+                      try: gp=int(cat['totals'][cat['names'].index('gamesPlayed')])
+                      except (KeyError,ValueError,TypeError,IndexError): pass
+              dy=r['draft_year'] or draft_map.get(i) or (p.get('draft') or {}).get('year')
+              debut=p.get('debutYear')
+              year=dy or debut
+              recent=bool(year and int(year)>=season-2)
+              eligible='Eligible' if recent or (gp is not None and gp<90) else ('Ineligible' if year and gp is not None else 'Pending verification')
+              dp=players.get(i)
+              matches=roster_map.get(dp['Player_ID'],[]) if dp else []
+              result.append(dict(r,career_nba_gp=gp,draft_year=dy,debut_year=debut,eligibility=eligible,games_until_90=max(0,90-gp) if gp is not None else None,dynasty_owner='; '.join(sorted({str(owners.get(x['Franchise_ID'])) for x in matches})) if matches else 'Pending ownership verification',dynasty_status='; '.join(sorted({str(x.get('Roster_Status')) for x in matches})),contract_type='Pending verification'))
+          os.makedirs('scouting-output',exist_ok=True)
+          with open('scouting-output/scouting-candidates.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=list(result[0]));w.writeheader();w.writerows(result)
+          print('SCOUTING AUDIT',json.dumps({'season':season,'rows':len(result),'unique_ids':len(ids),'career_known':sum(x['career_nba_gp'] is not None for x in result),'draft_matches':len(draft_map),'eligible':sum(x['eligibility']=='Eligible' for x in result),'pending':sum(x['eligibility']=='Pending verification' for x in result),'ownership_matches':sum(bool(x['dynasty_status']) for x in result)}))
+          print('DRAFT SHAPES',json.dumps({y:{'keys':list(d),'picks_type':type(d.get('picks')).__name__,'sample':str(d.get('picks'))[:1000]} for y,d in drafts.items()}))
           print('ENRICHMENT',len(enriched),'CAREER RESPONSES',sum('career' in x for x in enriched),'PROFILE RESPONSES',sum(bool(x.get('profile')) for x in enriched))
           sample=next((x for x in enriched if x.get('career',{}).get('categories')), {})
           print('CAREER SCHEMA SAMPLE',json.dumps(sample.get('career',{}).get('categories',[])[:1])[:10000])
