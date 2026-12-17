@@ -8,7 +8,7 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - run: |
           python - <<'PY'
@@ -45,7 +45,34 @@ jobs:
                   for p in players:
                       raw.append({'league':league,'team':t.get('displayName'),'athlete':p})
                       rows.append({'espn_id':p.get('id'),'name':p.get('fullName') or p.get('displayName'),'league':league,'team':t.get('displayName'),'experience':p.get('experience',{}).get('years'),'draft_year':(p.get('draft') or {}).get('year'),'career_nba_gp':None,'eligibility':'Pending verification'})
+          # Preserve raw data and collect career/profile payloads for each unique identity.
+          ids=sorted({r['espn_id'] for r in rows if r['espn_id']})
+          common='https://site.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/'
+          def enrich(i):
+              out={'espn_id':i}
+              for key,suffix in [('career','/stats'),('profile','')]:
+                  try:
+                      d=get(common+i+suffix)
+                      out[key]=d if key=='career' else d.get('athlete')
+                  except Exception as e:
+                      out[key+'_error']=str(e)
+              return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              enriched=list(pool.map(enrich,ids))
+          drafts={}
+          for year in [2025,2026]:
+              try: drafts[str(year)]=get(base+'nba/draft?year='+str(year))
+              except Exception as e: errors.append(['draft '+str(year),str(e)])
+          dynasty=get('https://www.dynastynba.com/data/site-data.json')
+          print('ENRICHMENT',len(enriched),'CAREER RESPONSES',sum('career' in x for x in enriched),'PROFILE RESPONSES',sum(bool(x.get('profile')) for x in enriched))
+          sample=next((x for x in enriched if x.get('career',{}).get('categories')), {})
+          print('CAREER SCHEMA SAMPLE',json.dumps(sample.get('career',{}).get('categories',[])[:1])[:10000])
+          print('PROFILE SCHEMA SAMPLE',json.dumps({k:v for k,v in (sample.get('profile') or {}).items() if k in ['id','displayName','draft','experience','debutYear','status','contract']})[:3000])
+          print('DRAFT SAMPLE',json.dumps({y:d.get('picks',[])[:1] for y,d in drafts.items()})[:5000])
+          print('DYNASTY SCHEMA',json.dumps({k:(v[:1] if isinstance(v,list) else list(v)[:5] if isinstance(v,dict) else type(v).__name__) for k,v in dynasty.items() if k in ['Players','Rosters','Franchises','Franchise Seasons','ESPN Rosters']})[:8000])
           os.makedirs('scouting-output',exist_ok=True)
+          for name,data in [('enrichment',enriched),('drafts',drafts),('dynasty',dynasty)]:
+              with open('scouting-output/'+name+'.json','w') as f:json.dump(data,f)
           with open('scouting-output/roster-memberships.csv','w') as f:
               w=csv.DictWriter(f,fieldnames=['espn_id','name','league','team','experience','draft_year','career_nba_gp','eligibility']);w.writeheader();w.writerows(rows)
           for name,data in [('raw-rosters',raw),('coverage',coverage),('errors',errors)]:
@@ -57,5 +84,5 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: scouting-initial-rosters
+          name: scouting-enriched-rosters
           path: scouting-output/
