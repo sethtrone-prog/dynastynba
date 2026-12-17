@@ -85,6 +85,12 @@ jobs:
               for p in picks(d.get('picks',[])):
                   a=p['athlete']
                   if a.get('id'): draft_map[str(a['id'])]=int(y)
+          fantasy={}
+          try:
+              f=get('https://www.dynastynba.com/api/espn-player-test?season='+str(season)+'&compact=1')
+              fantasy={str(x['espnId']):x for x in f.get('players',[]) if x.get('espnId')}
+          except Exception as e: errors.append(['fantasy',str(e)])
+          raw_map={str(x['athlete'].get('id')):x['athlete'] for x in raw}
           result=[]
           for r in rows:
               i=str(r['espn_id'])
@@ -96,16 +102,19 @@ jobs:
                       try: gp=int(cat['totals'][cat['names'].index('gamesPlayed')])
                       except (KeyError,ValueError,TypeError,IndexError): pass
               dy=r['draft_year'] or draft_map.get(i) or (p.get('draft') or {}).get('year')
-              debut=p.get('debutYear')
+              debut=p.get('debutYear') or raw_map.get(i,{}).get('debutYear')
+              fs=fantasy.get(i,{})
+              dy=dy or fs.get('draftYear')
               year=dy or debut
               recent=bool(year and int(year)>=season-2)
-              eligible='Eligible' if recent or (gp is not None and gp<90) else ('Ineligible' if year and gp is not None else 'Pending verification')
+              eligible='Eligible' if recent or (gp is not None and gp<90) else ('Ineligible' if dy and gp is not None else 'Pending verification')
               dp=players.get(i)
               matches=roster_map.get(dp['Player_ID'],[]) if dp else []
-              result.append(dict(r,career_nba_gp=gp,draft_year=dy,debut_year=debut,eligibility=eligible,games_until_90=max(0,90-gp) if gp is not None else None,dynasty_owner='; '.join(sorted({str(owners.get(x['Franchise_ID'])) for x in matches})) if matches else 'Pending ownership verification',dynasty_status='; '.join(sorted({str(x.get('Roster_Status')) for x in matches})),contract_type='Pending verification'))
+              result.append(dict(r,career_nba_gp=gp,draft_year=dy,debut_year=debut,eligibility=eligible,games_until_90=max(0,90-gp) if gp is not None else None,dynasty_owner='; '.join(sorted({str(owners.get(x['Franchise_ID'])) for x in matches})) if matches else 'Pending ownership verification',dynasty_status='; '.join(sorted({str(x.get('Roster_Status')) for x in matches})),contract_type='Pending verification',season_gp=fs.get('gp'),fppg=fs.get('ppg'),fantasy_entry_year=fs.get('entryYear'),position=fs.get('position'),age=raw_map.get(i,{}).get('age')))
           os.makedirs('scouting-output',exist_ok=True)
           with open('scouting-output/scouting-candidates.csv','w') as f:
               w=csv.DictWriter(f,fieldnames=list(result[0]));w.writeheader();w.writerows(result)
+          print('FANTASY COVERAGE',len(fantasy),sum(x['fppg'] is not None for x in result))
           print('SCOUTING AUDIT',json.dumps({'season':season,'rows':len(result),'unique_ids':len(ids),'career_known':sum(x['career_nba_gp'] is not None for x in result),'draft_matches':len(draft_map),'eligible':sum(x['eligibility']=='Eligible' for x in result),'pending':sum(x['eligibility']=='Pending verification' for x in result),'ownership_matches':sum(bool(x['dynasty_status']) for x in result)}))
           print('DRAFT SHAPES',json.dumps({y:{'keys':list(d),'picks_type':type(d.get('picks')).__name__,'sample':str(d.get('picks'))[:1000]} for y,d in drafts.items()}))
           print('ENRICHMENT',len(enriched),'CAREER RESPONSES',sum('career' in x for x in enriched),'PROFILE RESPONSES',sum(bool(x.get('profile')) for x in enriched))
