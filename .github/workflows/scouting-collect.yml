@@ -114,6 +114,7 @@ jobs:
           os.makedirs('scouting-output',exist_ok=True)
           with open('scouting-output/scouting-candidates.csv','w') as f:
               w=csv.DictWriter(f,fieldnames=list(result[0]));w.writeheader();w.writerows(result)
+          for x in result: print('SCOUTING_ROW',json.dumps(x,separators=(',',':')))
           print('FANTASY COVERAGE',len(fantasy),sum(x['fppg'] is not None for x in result))
           print('SCOUTING AUDIT',json.dumps({'season':season,'rows':len(result),'unique_ids':len(ids),'career_known':sum(x['career_nba_gp'] is not None for x in result),'draft_matches':len(draft_map),'eligible':sum(x['eligibility']=='Eligible' for x in result),'pending':sum(x['eligibility']=='Pending verification' for x in result),'ownership_matches':sum(bool(x['dynasty_status']) for x in result)}))
           print('DRAFT SHAPES',json.dumps({y:{'keys':list(d),'picks_type':type(d.get('picks')).__name__,'sample':str(d.get('picks'))[:1000]} for y,d in drafts.items()}))
