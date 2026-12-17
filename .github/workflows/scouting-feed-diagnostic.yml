@@ -1,0 +1,47 @@
+name: Scouting feed diagnostic
+on:
+  push:
+    branches: [scouting-feed-diagnostic]
+    paths: ['.github/workflows/scouting-feed-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public feeds
+        shell: bash
+        run: |
+          python - <<'PY'
+          import urllib.request, json, concurrent.futures
+          base='https://stats.nba.com/stats/'
+          feeds={
+            'NBA directory':base+'commonallplayers?LeagueID=00&Season=2026-27&IsOnlyCurrentSeason=1',
+            'G League directory':base+'commonallplayers?LeagueID=20&Season=2026-27&IsOnlyCurrentSeason=1',
+            'NBA roster':base+'commonteamroster?LeagueID=00&Season=2026-27&TeamID=1610612738',
+            'G League roster':base+'commonteamroster?LeagueID=20&Season=2026-27&TeamID=1612709903',
+            'NBA career sample':base+'playercareerstats?LeagueID=00&PerMode=Totals&PlayerID=1641705',
+            'NBA profile sample':base+'commonplayerinfo?LeagueID=00&PlayerID=1641705',
+            'NBA draft':base+'drafthistory?LeagueID=00&Season=2026',
+            'ESPN NBA roster':'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/roster',
+            'NBA CDN':'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json',
+            'DynastyNBA':'https://www.dynastynba.com/data/site-data.json'
+          }
+          def probe(item):
+              name,url=item
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0','Accept':'application/json','Referer':'https://www.nba.com/','Origin':'https://www.nba.com'})
+                  with urllib.request.urlopen(req,timeout=25) as r:
+                      raw=r.read()
+                      d=json.loads(raw)
+                      result={'feed':name,'http':r.status,'bytes':len(raw),'keys':list(d)[:20]}
+                      if isinstance(d.get('resultSets'),list):
+                          result['tables']=[{'name':t.get('name'),'fields':t.get('headers'),'rows':len(t.get('rowSet',[])),'sample':t.get('rowSet',[])[:1]} for t in d['resultSets']]
+                      return result
+              except Exception as e:
+                  return {'feed':name,'error':str(e)}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results=list(pool.map(probe,feeds.items()))
+          print(json.dumps(results,indent=2))
+          PY
