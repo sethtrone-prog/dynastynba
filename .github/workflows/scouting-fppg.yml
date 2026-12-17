@@ -1,0 +1,41 @@
+name: Scouting FPPG recovery
+on:
+  push:
+    branches: [scouting-feed-diagnostic]
+    paths: ['.github/workflows/scouting-fppg.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python - <<'PY'
+          import json, urllib.request, time
+          season=2027
+          def get(url,headers={}):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0',**headers}),timeout=40) as r: return json.load(r)
+          rows={}
+          for attempt in range(3):
+              try:
+                  url='https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/2027/segments/0/leagues/76513288?view=kona_player_info&view=kona_playercard'
+                  d=get(url,{'x-fantasy-filter':json.dumps({'players':{'limit':2000,'sortPercOwned':{'sortPriority':1,'sortAsc':False}}})})
+                  for e in d.get('players',[]):
+                      p=e.get('player',{})
+                      s=next((s for s in p.get('stats',[]) if s.get('seasonId')==season and s.get('statSourceId')==0 and s.get('statSplitTypeId')==0),{})
+                      if p.get('id') and s.get('appliedAverage') is not None:
+                          rows[str(p['id'])]={'id':str(p['id']),'gp':s.get('stats',{}).get('42'),'fppg':s['appliedAverage']}
+                  if rows: break
+              except Exception as e: print('DIRECT ERROR',str(e))
+              try:
+                  d=get('https://www.dynastynba.com/api/espn-player-test?season=2027&compact=1')
+                  for p in d.get('players',[]):
+                      if p.get('espnId') and p.get('ppg') is not None: rows[str(p['espnId'])]={'id':str(p['espnId']),'gp':p.get('gp'),'fppg':p['ppg']}
+                  if rows: break
+              except Exception as e: print('WEBSITE ERROR',str(e))
+              time.sleep(5)
+          print('FPPG COUNT',len(rows))
+          assert rows,'No fantasy data; do not overwrite sheet'
+          for p in rows.values(): print('FPPG_ROW',json.dumps(p,separators=(',',':')))
+          PY
