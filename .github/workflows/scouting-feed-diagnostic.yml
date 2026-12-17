@@ -44,10 +44,10 @@ jobs:
                   with urllib.request.urlopen(req,timeout=25) as r:
                       raw=r.read()
                       try:
-                      d=json.loads(raw)
-                  except ValueError:
-                      html=raw.decode('utf-8','replace')
-                      return {'feed':name,'http':r.status,'bytes':len(raw),'html_tables':len(re.findall(r'<table\\b',html,re.I)),'rows':len(re.findall(r'<tr\\b',html,re.I)),'title':re.findall(r'<title>(.*?)</title>',html,re.S)[:1]}
+                          d=json.loads(raw)
+                      except ValueError:
+                          html=raw.decode('utf-8','replace')
+                          return {'feed':name,'http':r.status,'bytes':len(raw),'html_tables':len(re.findall(r'<table\b',html,re.I)),'rows':len(re.findall(r'<tr\b',html,re.I)),'title':re.findall(r'<title>(.*?)</title>',html,re.S)[:1]}
                       result={'feed':name,'http':r.status,'bytes':len(raw),'keys':list(d)[:20]}
                       if isinstance(d.get('resultSets'),list):
                           result['tables']=[{'name':t.get('name'),'fields':t.get('headers'),'rows':len(t.get('rowSet',[])),'sample':t.get('rowSet',[])[:1]} for t in d['resultSets']]
