@@ -1,0 +1,62 @@
+name: Official G League collection
+on:
+  push:
+    branches: [scouting-feed-diagnostic]
+    paths: ['.github/workflows/scouting-official.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          mkdir -p official-output
+          python - <<'PY'
+          import json, re
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          out=Path('official-output')
+          responses=[]
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page()
+              def capture(r):
+                  if r.request.resource_type in ('xhr','fetch'):
+                      try:
+                          data=r.json()
+                          n=len(responses)
+                          (out/f'feed-{n}.json').write_text(json.dumps(data))
+                          responses.append({'url':r.url,'status':r.status,'file':f'feed-{n}.json','keys':list(data)[:20] if isinstance(data,dict) else None,'count':len(data) if isinstance(data,list) else None})
+                      except Exception:
+                          pass
+              page.on('response',capture)
+              for label,url in [('players','https://gleague.nba.com/players'),('teams','https://gleague.nba.com/teams'),('two-way','https://gleague.nba.com/two-way-players')]:
+                  try:
+                      r=page.goto(url,wait_until='domcontentloaded',timeout=45000)
+                      page.wait_for_timeout(7000)
+                      (out/f'{label}.html').write_text(page.content())
+                      (out/f'{label}.txt').write_text(page.locator('body').inner_text())
+                      links=page.locator('a[href]').evaluate_all("(els)=>els.map(e=>({text:e.innerText,href:e.href}))")
+                      (out/f'{label}-links.json').write_text(json.dumps(links))
+                      print(label,r.status if r else None,'links',len(links),'tables',page.locator('table').count())
+                      print(page.locator('body').inner_text()[:1800])
+                      if label=='players':
+                          for i in range(60):
+                              nxt=page.get_by_role('button',name=re.compile('next',re.I))
+                              if nxt.count()!=1 or not nxt.is_enabled(): break
+                              nxt.click(timeout=5000)
+                              page.wait_for_timeout(1000)
+                              (out/f'players-page-{i+2}.txt').write_text(page.locator('body').inner_text())
+                  except Exception as e: print(label,str(e))
+              browser.close()
+          (out/'feeds.json').write_text(json.dumps(responses))
+          print('JSON FEEDS',json.dumps(responses)[:12000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-gleague-source
+          path: official-output/
