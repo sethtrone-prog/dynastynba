@@ -15,7 +15,7 @@
   function renderLeague(){
     if(!live?.ok)return;
     const p=routeParts();
-    if(p[0]!=='wins-pool')return;
+    if(p[0]!=='wins-pool'||p[1]==='live')return;
     const app=document.getElementById('app');
     if(!app)return;
     const owners=live.owners||[];
