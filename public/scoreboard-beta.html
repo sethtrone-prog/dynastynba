@@ -226,4 +226,4 @@ document.getElementById('cardsBtn').onclick=()=>{layout='cards';render()};
 
 document.getElementById('compactBtn').onclick=()=>{layout=layout==='compact'?'cards':'compact';render()};
 document.getElementById('refresh').onclick=load;window.addEventListener('resize',reportHeight);load();setInterval(load,60000);
-</script></body></html>
+</script><script>if(new URLSearchParams(location.search).has('homePreview')){let start=null;document.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY]});document.addEventListener('click',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)return;e.preventDefault();window.top.location.href='/#live-scoring'},true);document.body.style.cursor='pointer'}</script></body></html>
