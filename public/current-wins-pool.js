@@ -42,8 +42,8 @@
   ensureNav();
   if(typeof render==='function'){
     const original=render;
-    render=function(){if(String(route||'').split('/')[0]==='wins-pool'){draw();return;}original();ensureNav();};
+    render=function(){if(String(route||'')==='wins-pool'){draw();return;}original();ensureNav();};
   }
-  window.addEventListener('hashchange',()=>{ensureNav();if(window.DynastyLocation.hash.replace(/^#/,'').split('/')[0]==='wins-pool')setTimeout(draw,0)});
-  setTimeout(()=>{ensureNav();if(window.DynastyLocation.hash.replace(/^#/,'').split('/')[0]==='wins-pool')draw();},150);
+  window.addEventListener('hashchange',()=>{ensureNav();if(window.DynastyLocation.hash.replace(/^#/,'')==='wins-pool')setTimeout(draw,0)});
+  setTimeout(()=>{ensureNav();if(window.DynastyLocation.hash.replace(/^#/,'')==='wins-pool')draw();},150);
 })();
