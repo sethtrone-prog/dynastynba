@@ -1,5 +1,22 @@
 [
   {
+    "id": "seth-jake-fantasy-h2h-2027",
+    "season": 2027,
+    "participants": [
+      "Seth",
+      "Jake"
+    ],
+    "onTheLine": "50 units",
+    "challenge": "Seth vs. Tom in weekly fantasy points — first to 5 wins",
+    "sides": [
+      "Seth's fantasy team",
+      "Tom's fantasy team"
+    ],
+    "tracker": {
+      "type": "fantasy-h2h"
+    }
+  },
+  {
     "id": "seth-tom-heat-2027",
     "season": 2027,
     "participants": [
@@ -9,8 +26,8 @@
     "onTheLine": "Sixers or Heat jersey of choice",
     "challenge": "Heat to finish 6th or better in the Eastern Conference",
     "sides": [
-      "Heat finish 1st\u20136th",
-      "Heat finish 7th\u201315th"
+      "Heat finish 1st–6th",
+      "Heat finish 7th–15th"
     ],
     "tracker": {
       "type": "conference-position",
