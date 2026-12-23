@@ -73,14 +73,38 @@
       }
     }
     const points=week<10?null:scores(week===current.period?current.matchups:(await get('/api/scoreboard-matchups?period='+week)).matchups,'totalPoints');
-    return {wins,ties,week,points,ended:current.currentPeriod>18,updatedAt:Date.now()};
+    let games=null,cap=null;
+    if(week>=10){
+      try{
+        const [g,l]=await Promise.all([get('/api/scoreboard-games-used?period='+week),week===current.currentPeriod?get('/api/scoreboard-tipoff-tracker').catch(()=>null):null]);
+        cap=Number(g.weeklyCap);
+        if(!Number.isInteger(cap)||cap<=0||Number(g.period)!==week)throw Error('Invalid game limit');
+        const inWeek=day=>Number(day)>=Number(g.matchupStartScoringPeriod)&&Number(day)<Number(g.nextMatchupStartScoringPeriod);
+        const storageKey='dynastynba-2027-week'+week+'-gp-floor-v6';
+        let floor={};try{floor=JSON.parse(localStorage.getItem(storageKey)||'{}')||{};}catch(_){}
+        games=ids.map(id=>{
+          const team=g.teams.find(t=>Number(t.teamId)===id);
+          if(!team||!Array.isArray(team.events))throw Error('Games unavailable');
+          const finalized=team.events.filter(e=>e.playerId!=null&&inWeek(e.day)).map(e=>e.day+':'+e.playerId);
+          const day=Number(l?.scoringPeriodId);
+          const live=week===current.currentPeriod&&inWeek(day)?l?.teams?.find(t=>Number(t.teamId)===id):null;
+          const active=(live?.candidates||[]).filter(p=>p.playerId!=null&&p.liveAppearanceCandidate&&p.nbaGameStarted&&Number(p.minutesPlayed)>0&&p.boxscoreDNP!==true&&p.identityMatch&&l.events?.some(e=>String(e.id)===String(p.eventId)&&e.started)).map(p=>day+':'+p.playerId);
+          const prior=Array.isArray(floor[id]?.keys)?floor[id].keys:[];
+          const retained=prior.filter(k=>typeof k==='string'&&inWeek(k.split(':')[0])&&Number(k.split(':')[0])>Number(g.through||0));
+          const keys=[...new Set([...finalized,...active,...retained])];floor[id]={keys};return keys.length;
+        });
+        try{localStorage.setItem(storageKey,JSON.stringify(floor));}catch(_){}
+      }catch(_){games=null;}
+    }
+    return {wins,ties,week,points,games,cap,ended:current.currentPeriod>18,updatedAt:Date.now()};
   }
   function h2hCard(item,data,error){
     const w=data?.wins, winner=w&&w[0]>=5?'Seth':w&&w[1]>=5?'Jake':null;
     const ahead=winner||(w&&w[0]!==w[1]?(w[0]>w[1]?'Seth':'Jake'):null);
     const status=error?'Update unavailable':!data?'Loading scores…':winner?winner+' wins':data.ended?'Push':data.week<10?'Awaiting Week 10':ahead?ahead+' is ahead':'Tied';
     const points=i=>data?.points?.[i]?.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})??'—';
-    return `<article class="board-card"><div class="board-card-top"><span class="board-kicker">2026–27 · Weeks 10–18</span><span class="board-status ${ahead?'board-ahead':''}">${escape(status)}</span></div><h2>Seth <span class="board-versus">vs.</span> Jake</h2><p class="board-challenge">${escape(item.challenge)}</p><div class="board-sides">${item.participants.map((name,i)=>`<div class="${ahead===name?'board-leading':''}"><b>${escape(name)}</b><span>${escape(item.sides[i])}</span></div>`).join('')}</div><div class="board-metrics"><div><span>Overall H2H · Seth–Tom</span><b>${w?w.join('–')+(data.ties?'–'+data.ties:''):'—'}</b></div><div><span>Week ${Math.max(10,data?.week||10)} · Seth</span><b>${points(0)}</b></div><div><span>Week ${Math.max(10,data?.week||10)} · Tom</span><b>${points(1)}</b></div></div><div class="board-prize"><span>On the line</span><strong>${escape(item.onTheLine)}</strong></div><p class="board-note">Higher weekly fantasy points earn one win, regardless of opponent. First to five wins.</p><div class="board-update">${error?escape(error):data?'ESPN · Checked '+escape(new Date(data.updatedAt).toLocaleString())+' · Refreshes every 5 minutes':'Connecting to ESPN…'}</div></article>`;
+    const gp=i=>data?.games?.[i]!=null&&data?.cap?data.games[i]+'/'+data.cap+' GP':'GP pending';
+    return `<article class="board-card"><div class="board-card-top"><span class="board-kicker">2026–27 · Weeks 10–18</span><span class="board-status ${ahead?'board-ahead':''}">${escape(status)}</span></div><h2>Seth <span class="board-versus">vs.</span> Jake</h2><p class="board-challenge">${escape(item.challenge)}</p><div class="board-sides">${item.participants.map((name,i)=>`<div class="${ahead===name?'board-leading':''}"><b>${escape(name)}</b><span>${escape(item.sides[i])}</span></div>`).join('')}</div><div class="board-metrics"><div><span>Overall H2H · Seth–Tom</span><b>${w?w.join('–')+(data.ties?'–'+data.ties:''):'—'}</b></div><div><span>Week ${Math.max(10,data?.week||10)} · Seth</span><b>${points(0)}</b><span style="color:#8ecbff;margin-top:6px">${gp(0)}</span></div><div><span>Week ${Math.max(10,data?.week||10)} · Tom</span><b>${points(1)}</b><span style="color:#8ecbff;margin-top:6px">${gp(1)}</span></div></div><div class="board-prize"><span>On the line</span><strong>${escape(item.onTheLine)}</strong></div><p class="board-note">Higher weekly fantasy points earn one win, regardless of opponent. First to five wins.</p><div class="board-update">${error?escape(error):data?'ESPN · Checked '+escape(new Date(data.updatedAt).toLocaleString())+' · Refreshes every 5 minutes':'Connecting to ESPN…'}</div></article>`;
   }
   function renderCard(item,data,error) {
     if(item.tracker.type==='fantasy-h2h')return h2hCard(item,data,error);
