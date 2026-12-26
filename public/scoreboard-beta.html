@@ -22,7 +22,7 @@ body.embedded{background:transparent}body.embedded main{max-width:none;padding:4
 .compact-score{font-size:26px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .compact-team.leader .compact-score{color:#e5bc62}
 @media(max-width:540px){.compact-card{padding:3px 10px}.compact-name{font-size:15px}.compact-score{font-size:22px}.compact-team{gap:8px;padding:8px 0}.compact-meta{font-size:14px;gap:8px}.compact-record{font-size:14px}.compact-label{gap:7px}}
-body.home-preview{background:transparent}body.home-preview main{padding:4px}body.home-preview .toolbar,body.home-preview .league-strip,body.home-preview .summary{display:none}body.home-preview .compact-grid{grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);grid-template-columns:none;overflow-x:auto;padding-bottom:8px}body.home-preview .compact-name{font-size:15px}body.home-preview .compact-score{font-size:22px}body.home-preview main{padding:0 4px}body.home-preview .compact-card{padding:0 8px}body.home-preview .compact-team{padding:4px 0;gap:6px}body.home-preview .compact-name,body.home-preview .compact-record,body.home-preview .compact-meta{font-size:12px}body.home-preview .compact-meta{margin-top:1px}body.home-preview .compact-score{font-size:18px}body.home-preview .compact-label{gap:5px}body.home-preview .status{font-size:11px;margin:0 0 3px;padding:0}body.home-preview .compact-grid{padding-bottom:4px}</style></head><body><main>
+body.home-preview{background:transparent}body.home-preview main{padding:4px}body.home-preview .toolbar,body.home-preview .league-strip,body.home-preview .summary,body.home-preview #refresh,body.home-preview #refresh+a{display:none}body.home-preview .compact-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));overflow:visible;gap:6px}body.home-preview .compact-name{font-size:15px}body.home-preview .compact-score{font-size:22px}body.home-preview main{display:flow-root;padding:0 4px 4px}body.home-preview .compact-card{padding:0 8px}body.home-preview .compact-team{padding:4px 0;gap:6px}body.home-preview .compact-name,body.home-preview .compact-record,body.home-preview .compact-meta{font-size:12px}body.home-preview .compact-meta{margin-top:1px}body.home-preview .compact-score{font-size:18px}body.home-preview .compact-label{gap:5px}body.home-preview .status{font-size:11px;margin:0 0 3px;padding:0}body.home-preview .compact-grid{padding-bottom:4px}</style></head><body><main>
 <div class="brand">DYNASTY NBA · 2027</div>
 <div class="header"><h1>Live Scoreboard</h1><span class="live">● ESPN SCORES</span></div>
 <div class="sub">Scores update from ESPN · live appearances are provisional until lineup locks are verified</div>
@@ -34,7 +34,8 @@ body.home-preview{background:transparent}body.home-preview main{padding:4px}body
 </main><script>
 if(new URLSearchParams(location.search).has('homePreview'))document.body.classList.add('home-preview');
 if(new URLSearchParams(location.search).has('embedded'))document.body.classList.add('embedded');
-const reportHeight=()=>{if(window.parent!==window)window.parent.postMessage({type:'dynastynba-scoreboard-height',height:document.documentElement.scrollHeight},location.origin)};
+const reportHeight=()=>{if(window.parent!==window){const height=document.body.classList.contains('home-preview')?Math.ceil(document.querySelector('main').getBoundingClientRect().height):document.documentElement.scrollHeight;window.parent.postMessage({type:'dynastynba-scoreboard-height',height},location.origin)}};
+if(document.body.classList.contains('home-preview')&&typeof ResizeObserver!=='undefined'){new ResizeObserver(reportHeight).observe(document.querySelector('main'));}
 let completedFppg=null;
 const API='/api/scoreboard-games-used',ROOT='/api/scoreboard-matchups',LIVE='/api/scoreboard-tipoff-tracker';
 let selectedPeriod=null,currentPeriod=1,weeklyCap=23,manualWeek=false;
@@ -186,7 +187,7 @@ function render(){
  document.getElementById('cardsBtn').classList.toggle('active',layout==='cards');document.getElementById('cardsBtn').setAttribute('aria-pressed',String(layout==='cards'));document.getElementById('compactBtn').classList.toggle('active',layout==='compact');document.getElementById('compactBtn').setAttribute('aria-pressed',String(layout==='compact'));
  const total=g.teams.reduce((n,t)=>n+used(t.teamId),0),overCount=g.teams.filter(t=>over(t.teamId)>0).length;
  document.getElementById('summary').textContent=matchups.length+' matchups · '+total+' qualifying player games · '+overCount+' teams over cap';
- saveGpFloor();reportHeight();document.getElementById('status').textContent='';
+ saveGpFloor();document.getElementById('status').textContent='';reportHeight();
 }
 async function load(){
  if(loading)return;loading=true;
@@ -219,7 +220,7 @@ async function load(){
   try{const projectionResponse=await fetch('/api/scoreboard-win-projections?period='+period,{cache:'no-store'});const projections=await projectionResponse.json();if(projectionResponse.ok&&projections.ok&&Array.isArray(projections.teams))scheduledProjections=projections;}catch(_){}
  }
  if(selectedPeriod!==period)return;state={g,s,l};const dates=dailyWeekDates();if(!dates.includes(selectedDailyDate))selectedDailyDate=dates.includes(scoringDay())?scoringDay():dates[0];if(incoming?.ok&&Number(incoming.period)===period&&dates.includes(incoming.date))dailyDetailsCache.set(period+':'+incoming.date,incoming);if(selectedDailyDate){if(incoming?.ok&&Number(incoming.period)===period&&incoming.date===selectedDailyDate){++dailyRequest;dailyLoading=false;activeDetails=incoming;detailsStale=false}else{loadDailyDetails(selectedDailyDate)}}render();document.getElementById('refreshState').textContent='↻ Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
- }catch(e){document.getElementById('status').innerHTML='<span class="error">Unable to update scoreboard: '+safe(e.message)+'</span>';document.getElementById('refreshState').textContent='Update failed';}finally{loading=false;}
+ }catch(e){document.getElementById('status').innerHTML='<span class="error">Unable to update scoreboard: '+safe(e.message)+'</span>';document.getElementById('refreshState').textContent='Update failed';reportHeight();}finally{loading=false;}
 }
 document.getElementById('period').onchange=e=>{++dailyRequest;dailyLoading=false;selectedDailyDate=null;selectedPeriod=Number(e.target.value);manualWeek=selectedPeriod!==currentPeriod;gpFloor={};restoreFloor();activeDetails=null;detailsStale=false;expandedMatchups.clear();expandedBenchMatchups.clear();load()};
 document.getElementById('cardsBtn').onclick=()=>{layout='cards';render()};
