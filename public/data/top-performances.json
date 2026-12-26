@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-25T22:49:46.975056+00:00",
-  "checkedThrough": "2026-12-25",
+  "updatedAt": "2026-12-26T18:09:02.959642+00:00",
+  "checkedThrough": "2026-12-26",
   "updateFrequency": "daily",
-  "playerBoxScoresReviewed": 256176,
+  "playerBoxScoresReviewed": 256241,
   "formula": "PTS + 0.75 × (REB + AST) + STL + BLK − TO − 0.5 × ((FGA − FGM) + (FTA − FTM))",
   "games": [
     {
