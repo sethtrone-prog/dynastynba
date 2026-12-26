@@ -158,3 +158,10 @@ body{background:radial-gradient(circle at 50% -10%,#123c66 0,#07192c 35%,#04111f
  .home-live-feature{padding-left:70px;padding-right:70px}
  .home-live-icon{left:12px;right:auto}
 }
+
+
+/* Homepage standings typography only: one point larger, retaining existing weights and colors. */
+.home-content .standings-card .data-table{font-family:'Play',sans-serif;font-size:calc(11px + 1pt)}
+.home-content .standings-card .data-table th{font-family:'Play',sans-serif;font-size:calc(9px + 1pt)}
+.home-content .standings-card .data-table .rank{font-family:'Play',sans-serif;font-size:calc(14px + 1pt)}
+.home-content .standings-card .data-table .standing-rank{font-family:'Play',sans-serif;font-size:calc(15px + 1pt)}
